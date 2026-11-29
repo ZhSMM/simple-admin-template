@@ -1,0 +1,100 @@
+# ============================================================================
+# 后端主配置文件
+# ----------------------------------------------------------------------------
+# 【零基础说明】YAML 用缩进表示层级，缩进必须一致（推荐 4 空格，不要用 Tab）。
+#   server:            → 服务器配置
+#     port: 8080       → server 的子项 port
+# 【想改 X 该动哪里】
+#   改端口            → server.port
+#   改数据库          → spring.profiles.active（h2 / mysql）
+#   改 Token 有效期   → simple-admin.jwt.expire-minutes
+#   改 JWT 密钥       → simple-admin.jwt.secret（生产环境务必改！）
+# ============================================================================
+
+server:
+  port: 8080
+  servlet:
+    encoding:
+      charset: UTF-8
+      force: true
+
+spring:
+  application:
+    name: simple-admin-backend
+
+  # 当前启用的配置档案。改成 mysql 就用 application-mysql.yml 里的数据库配置
+  profiles:
+    active: h2
+
+  # ------------------------------------------------------------------
+  # 数据源：默认使用 H2 嵌入式数据库，**不需要安装任何数据库软件**
+  # ------------------------------------------------------------------
+  # url 里的参数说明：
+  #   jdbc:h2:file:./data/simple-admin  → 用文件存储，数据在 backend/data/ 目录，重启不丢
+  #   MODE=MySQL                       → 让 H2 兼容 MySQL 语法，这样同一份代码既能跑 H2 也能跑 MySQL
+  #   DATABASE_TO_LOWER=TRUE           → 表名统一转小写，和 MySQL 行为一致
+  #   AUTO_SERVER=TRUE                 → 允许同时开多个连接（比如 H2 控制台和后端同时连）
+  datasource:
+    url: jdbc:h2:file:./data/simple-admin;MODE=MySQL;DATABASE_TO_LOWER=TRUE;AUTO_SERVER=TRUE
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ""
+
+  # ------------------------------------------------------------------
+  # 启动时自动执行建表脚本（db/schema.sql）
+  # mode: always → 每次启动都执行。因为脚本里用的是 CREATE TABLE IF NOT EXISTS，
+  #               重复执行是安全的
+  # ------------------------------------------------------------------
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:db/schema.sql
+      encoding: UTF-8
+
+  # ------------------------------------------------------------------
+  # H2 自带的网页版数据库控制台
+  # 启动后访问 http://localhost:8080/h2-console 就能像用客户端一样查表
+  # 账号 sa，密码留空
+  # ------------------------------------------------------------------
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
+
+# ============================================================================
+# MyBatis-Plus 配置
+# ============================================================================
+mybatis-plus:
+  configuration:
+    # 开启驼峰映射：实体里的 createTime 自动对应数据库的 create_time
+    map-underscore-to-camel-case: true
+    # 把执行的 SQL 打印到控制台，学习 SQL 时非常有用（生产环境请删掉这行）
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+  global-config:
+    banner: false
+    db-config:
+      # 主键策略：数据库自增
+      id-type: auto
+      # 逻辑删除：字段名 / 已删除的值 / 未删除的值
+      # 配好之后，实体上加 @TableLogic，查询自动带 deleted=0，delete 自动变成 update
+      logic-delete-field: deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+
+# ============================================================================
+# 本项目自定义配置
+# ============================================================================
+simple-admin:
+  jwt:
+    # JWT 签名密钥。⚠️ 生产环境必须改成自己的随机字符串，并妥善保管
+    # （密钥泄露 = 任何人都能伪造登录令牌）
+    secret: "simple-admin-teaching-secret-key-please-change-it-in-production-2026"
+    # 令牌有效期（分钟）。720 分钟 = 12 小时
+    expire-minutes: 720
+
+# ============================================================================
+# 日志级别
+# ============================================================================
+logging:
+  level:
+    com.example.admin: info

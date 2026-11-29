@@ -1,0 +1,37 @@
+# ===== Java / Maven =====
+backend/target/
+target/
+*.class
+*.jar
+!**/maven-wrapper.jar
+.mvn/wrapper/maven-wrapper.jar
+
+# ===== Node / 前端 =====
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+frontend/stats.html
+*.local
+
+# ===== IDE 编辑器 =====
+.idea/
+.vscode/
+*.iml
+*.ipr
+*.iws
+.settings/
+.project
+.classpath
+
+# ===== 操作系统 =====
+.DS_Store
+Thumbs.db
+ehthumbs.db
+
+# ===== 运行时数据 & 日志 =====
+*.log
+logs/
+backend/data/
+*.db
+*.mv.db
+*.trace.db

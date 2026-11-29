@@ -1,0 +1,83 @@
+/**
+ * 【文件职责】
+ * 全局样式：浏览器重置 + 几个跨页面复用的布局辅助类。
+ *
+ * 【在架构中的位置】
+ * 在 main.ts 里被 import 一次，作用于整个应用。
+ * 页面自己的样式写在各自 .vue 的 <style scoped> 里，不要往这里堆。
+ *
+ * 【初学者先看这里】
+ * - 为什么用 scss 而不是 css？scss 支持嵌套、变量等语法，写起来更省事，
+ *   Element Plus 自己也用 scss。项目里已经装好了 sass，不用额外配置。
+ * - .sc 是"scoped"（局部样式）：只对当前组件生效，不会污染别的页面。
+ *   全局样式（不带 scoped）要慎用，避免"改一个页面，另一个页面歪了"。
+ */
+
+/* ==================== 一、浏览器重置 ==================== */
+
+/* 所有元素的高度/宽度都把 padding 和 border 算进去，布局更好控制 */
+* {
+  box-sizing: border-box;
+}
+
+/* 去掉浏览器默认的 8px 外边距，否则页面四周会有一圈白边 */
+html,
+body,
+#app {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+}
+
+body {
+  /* 系统中文字体栈：优先用系统自带的中文字体，没有再退回 sans-serif */
+  font-family: 'Helvetica Neue', Helvetica, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei',
+    Arial, sans-serif;
+  font-size: 14px;
+  color: #303133;
+  /* 页面底色，比纯白色柔和一点 */
+  background-color: #f0f2f5;
+}
+
+/* Element Plus 的分页器在 flex 容器里容易换行，这里统一处理 */
+.el-pagination {
+  margin-top: 16px;
+  justify-content: flex-end;
+}
+
+/* ==================== 二、布局辅助类 ==================== */
+
+/* 内容区统一内边距 */
+.page-container {
+  padding: 16px;
+}
+
+/* 搜索卡片：和下面的表格卡片之间留点间距 */
+.search-card {
+  margin-bottom: 16px;
+}
+
+/* 搜索表单里的表单项，缩小下边距，别让卡片太高 */
+.search-form .el-form-item {
+  margin-bottom: 16px;
+}
+
+/* 表格上方的工具条（新增、批量删除按钮所在的那一行） */
+.toolbar {
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* 表格里的分页器 */
+.table-pagination {
+  margin-top: 16px;
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* 文字颜色变灰（次要信息，比如"暂无数据"） */
+.text-muted {
+  color: #909399;
+}
