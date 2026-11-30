@@ -219,6 +219,13 @@ public class DataInitializer implements ApplicationRunner {
             for (UserSeed seed : USER_SEEDS) {
                 Long id = findId(conn, "SELECT id FROM sys_user WHERE username = ?", seed.username());
                 if (id != null) {
+                    // 【内置账号被误删后自动恢复】
+                    //   上面的 SQL 是原始 SQL，看得到"已经被逻辑删除"（deleted=1）的行。
+                    //   如果只判断"用户名存不存在"，学习者删掉 editor 之后，
+                    //   这个账号就再也回不来了（除非删掉整个数据库重来）。
+                    //   所以这里再查一次 deleted 标记：如果是 1，就把它"复活"，
+                    //   并把状态恢复成正常 —— 保证三个内置账号永远可用。
+                    restoreSeedUserIfDeleted(conn, id);
                     userIds.put(seed.username(), id);
                 }
             }
@@ -233,6 +240,20 @@ public class DataInitializer implements ApplicationRunner {
         }
         log.info("用户初始化完成，共 {} 个（密码均为 {}）", userIds.size(), DEFAULT_PASSWORD);
         return userIds;
+    }
+
+    /**
+     * 如果内置账号被逻辑删除了，就把它恢复成可用状态
+     *
+     * @param conn  数据库连接
+     * @param userId 用户 id
+     */
+    private void restoreSeedUserIfDeleted(Connection conn, Long userId) throws SQLException {
+        if (exists(conn, "SELECT id FROM sys_user WHERE id = ? AND deleted = 1", userId)) {
+            // 恢复：取消删除标记 + 状态改回正常
+            execute(conn, "UPDATE sys_user SET deleted = 0, status = 1 WHERE id = ?", userId);
+            log.info("内置账号已被删除，已自动恢复（id={}）", userId);
+        }
     }
 
     /**

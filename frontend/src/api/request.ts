@@ -88,8 +88,14 @@ service.interceptors.response.use(
     // ② 401：未登录 / Token 过期或非法。
     //    处理动作：清掉本地 Token + 提示用户 + 跳回登录页。
     if (body.code === 401) {
+      // 先记下"请求发出去的时候，本地还有没有 Token"：
+      //   如果没有，说明这是用户主动点"退出登录"触发的 401，
+      //   就不要再弹"登录状态已失效"，免得用户看到两条互相矛盾的提示。
+      const hadToken = getToken() !== ''
       removeToken()
-      ElMessage.warning('登录状态已失效，请重新登录')
+      if (hadToken) {
+        ElMessage.warning('登录状态已失效，请重新登录')
+      }
       // push 返回一个 Promise，如果跳转失败会变成"未捕获的 Promise 拒绝"，
       // 所以补一个 .catch(() => {}) 把它吞掉，避免控制台报红。
       router.push('/login').catch(() => {})

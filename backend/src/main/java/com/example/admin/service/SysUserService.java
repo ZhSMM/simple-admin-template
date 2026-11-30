@@ -211,7 +211,15 @@ public class SysUserService {
      */
     public LoginUser loadLoginUser(Long userId) {
         SysUser user = sysUserMapper.selectById(userId);
-        if (user == null) {
+        // 用户不存在 **或者 已被停用**，都当作"登录态失效"
+        //
+        // 【为什么停用也要在这里拦】
+        //   登录接口（AuthService.login）本来就会拒绝停用账号，
+        //   但如果只在登录时校验，管理员停用某个账号后，
+        //   对方手里那张还没过期的 Token 还能继续用满 12 小时！
+        //   所以每次请求都要重新确认这个账号还是启用状态——
+        //   这正是"停用"这个功能在权限系统里必须有后端兜底的原因。
+        if (user == null || user.getStatus() == null || user.getStatus() == 0) {
             return null;
         }
 

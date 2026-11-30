@@ -114,31 +114,56 @@ export const useUserStore = defineStore('user', () => {
   /**
    * 退出登录
    *
-   * 步骤：
-   * 1. 通知后端（后端是无状态 JWT，这一步主要是"将来做 Token 黑名单"用的）；
-   * 2. 清空本地 Token 和所有状态。
+   * 【执行顺序很重要：先清本地，再通知后端】
+   *   假设反过来做（先发请求、等后端返回后再清）：
+   *   当后端返回 401（Token 过期、账号被删）时，响应拦截器会**立刻**跳登录页，
+   *   而这一刻 store.token 还是旧值 —— 路由守卫会以为"你还登录着"，
+   *   把这次跳转改道回首页，于是就出现"点了退出登录，页面却不跳转，只剩状态变了"。
    *
-   * 注意：调后端失败也要继续清本地状态，
-   * 否则后端挂了用户就退不出去，这是很常见的一个坑。
+   *   先清本地就没有这个时间差：不管后端返回什么，前端状态都是干净的。
    */
   async function logout(): Promise<void> {
+    // ① 先把本地状态彻底清干净（内存 + localStorage）
+    //    界面会立刻变成"未登录"，路由守卫也能正确放行到登录页
+    //    （注意变量名不能叫 token，否则会把外层的 ref 变量遮蔽掉）
+    const cachedToken = token.value
+    clearLoginState()
+
+    // ② 再通知后端（这一步是"尽力而为"）
     try {
-      await logoutApi()
+      // localStorage 已经清空了，但后端仍然需要知道"退出的是谁"，
+      // 所以把刚才那个 Token 手动放进请求头传过去
+      await logoutApi(cachedToken)
     } catch {
-      // 后端没启动或者已经 401 了，忽略错误，继续做本地清理
-    } finally {
-      resetState()
+      // 后端没启动 / Token 已经失效都无所谓：本地状态已经清干净了
     }
   }
 
   /**
-   * 清空本地登录状态（退出登录、或者收到 401 时用）
+   * 清空"内存里"的登录状态（token / 用户信息 / 角色 / 权限码）
+   *
+   * 【为什么不顺手删 localStorage】
+   *   因为退出登录时还要用这个 Token 调一次后端接口，
+   *   先删掉就发不出去了。所以拆成两个方法：
+   *   - resetState()     只清内存（页面马上变成"未登录"）
+   *   - clearLoginState() 内存 + localStorage 一起清（真正登出）
    */
   function resetState(): void {
     token.value = ''
     userInfo.value = null
     roles.value = []
     permissions.value = []
+  }
+
+  /**
+   * 彻底清空登录状态（内存 + localStorage）
+   *
+   * 什么时候用：
+   *   - 用户主动退出登录
+   *   - 接口返回 401，登录态已经失效
+   */
+  function clearLoginState(): void {
+    resetState()
     removeToken()
   }
 
@@ -190,6 +215,7 @@ export const useUserStore = defineStore('user', () => {
     fetchUserInfo,
     logout,
     resetState,
+    clearLoginState,
     hasPerm
   }
 })

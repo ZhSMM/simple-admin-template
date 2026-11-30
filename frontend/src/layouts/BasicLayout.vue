@@ -179,10 +179,19 @@ async function handleCommand(command: string): Promise<void> {
     return
   }
 
-  // store.logout() 会调后端退出接口，并清空本地 Token 和状态
+  // store.logout() 会先清空本地状态，再通知后端
   await userStore.logout()
   ElMessage.success('已退出登录')
-  router.push('/login')
+
+  // 用 replace 而不是 push：把当前这个受保护页面从"历史记录"里替换掉，
+  // 这样用户退出后再点浏览器后退键，不会又回到那个页面被守卫弹回登录页。
+  try {
+    await router.replace('/login')
+  } catch {
+    // 极端情况下（比如登录页组件加载失败）路由可能跳不过去，
+    // 这里用浏览器原生跳转兜底，保证用户一定能回到登录页。
+    window.location.href = '/login'
+  }
 }
 </script>
 

@@ -25,6 +25,7 @@
 
 import type { Router } from 'vue-router'
 import { useUserStore } from '@/stores/user'
+import { getToken } from '@/utils/token'
 
 /**
  * 注册全局前置守卫
@@ -35,6 +36,17 @@ export function setupRouterGuard(router: Router): void {
     // useUserStore() 必须在 Pinia 安装之后调用（main.ts 里已经 app.use(pinia)），
     // 否则会报错 "getActivePinia()... no active Pinia"。
     const store = useUserStore()
+
+    // ⓪ 状态自愈：localStorage 才是 Token 的"唯一真相来源"
+    //   【为什么要做这一步】
+    //     接口返回 401 时，响应拦截器（api/request.ts）会先把 localStorage 里的
+    //     Token 删掉，再跳登录页。但那一刻 Pinia 里的 store.token 还是旧值。
+    //     如果守卫直接看 store.token，就会认为"用户还登录着"，
+    //     把这次跳转改道回首页 —— 表现就是"点了退出登录，页面却不跳转"。
+    //     这里以 localStorage 为准把过期的内存状态清掉，状态就不会打架。
+    if (!getToken() && store.token) {
+      store.resetState()
+    }
 
     // ① 登录页特殊处理：已经登录了就别再进登录页（直接回首页）
     if (to.path === '/login') {
@@ -54,7 +66,7 @@ export function setupRouterGuard(router: Router): void {
         await store.fetchUserInfo()
       } catch {
         // 拉取失败（后端没启动 / Token 已失效）→ 回登录页重新登录
-        store.resetState()
+        store.clearLoginState()
         return '/login'
       }
     }
@@ -66,10 +78,17 @@ export function setupRouterGuard(router: Router): void {
       return '/403'
     }
 
-    // ⑤ 全部通过，把页面标题改成路由上声明的标题（浏览器标签页）
-    document.title = to.meta.title ? `${to.meta.title} - 简单后台管理系统` : '简单后台管理系统'
-
     // true = 放行
     return true
+  })
+
+  // ⑤ 页面标题统一在"导航完成之后"设置
+  //   【为什么放在 afterEach 而不是 beforeEach】
+  //     beforeEach 里有一堆 return（改道、跳转 403），每条 return 都会跳过后面的代码，
+  //     标题就经常更新不到（比如登出后地址变成了 /login，标题却还停在"商品管理"）。
+  //     afterEach 无论最终停在哪个页面都会执行，标题永远不会错。
+  router.afterEach((to) => {
+    const title = to.meta.title
+    document.title = title ? `${title} - 简单后台管理系统` : '简单后台管理系统'
   })
 }
